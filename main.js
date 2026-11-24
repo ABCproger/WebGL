@@ -10,29 +10,19 @@ function deg2rad(angle) {
 }
 
 
-// Constructor
-function Model(name) {
-    this.name = name;
-    this.iVertexBuffer = gl.createBuffer();
-    this.count = 0;
+let markerProgram;              // Flat-colour program for the light marker
+let lightMarker;                // Light source marker (a point)
 
-    this.BufferData = function(vertices) {
+let uGranularity = 80;          // segments along u (slider)
+let vGranularity = 64;          // segments along v (slider)
 
-        gl.bindBuffer(gl.ARRAY_BUFFER, this.iVertexBuffer);
-        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(vertices), gl.STREAM_DRAW);
+let lightAngle = 0;             // current angle of the light on its circle
+let animateLight = true;
+let lastTime = 0;
 
-        this.count = vertices.length/3;
-    }
-
-    this.Draw = function() {
-
-        gl.bindBuffer(gl.ARRAY_BUFFER, this.iVertexBuffer);
-        gl.vertexAttribPointer(shProgram.iAttribVertex, 3, gl.FLOAT, false, 0, 0);
-        gl.enableVertexAttribArray(shProgram.iAttribVertex);
-   
-        gl.drawArrays(gl.LINE_STRIP, 0, this.count);
-    }
-}
+const LIGHT_RADIUS = 2.0;       // radius of the light circle (model space)
+const LIGHT_HEIGHT = 0.5;       // light height along the helical axis
+const LIGHT_SPEED  = 0.8;       // radians per second
 
 
 // Constructor
@@ -41,61 +31,110 @@ function ShaderProgram(name, program) {
     this.name = name;
     this.prog = program;
 
-    // Location of the attribute variable in the shader program.
-    this.iAttribVertex = -1;
-    // Location of the uniform specifying a color for the primitive.
-    this.iColor = -1;
-    // Location of the uniform matrix representing the combined transformation.
-    this.iModelViewProjectionMatrix = -1;
-
     this.Use = function() {
         gl.useProgram(this.prog);
     }
 }
 
 
-/* Draws a colored cube, along with a set of coordinate axes.
- * (Note that the use of the above drawPrimitive function is not an efficient
- * way to draw with WebGL.  Here, the geometry is so simple that it doesn't matter.)
- */
-function draw() { 
+/* Model-space light position: circular motion around the helical (z) axis. */
+function lightPositionModel() {
+    return [
+        LIGHT_RADIUS * Math.cos(lightAngle),
+        LIGHT_RADIUS * Math.sin(lightAngle),
+        LIGHT_HEIGHT
+    ];
+}
+
+
+/* Draws the lit surface and the light marker. */
+function draw() {
     gl.clearColor(0,0,0,1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    
-    /* Set the values of the projection transformation */
-    let projection = m4.perspective(Math.PI/8, 1, 8, 12); 
-    
+
+    /* Single-point perspective projection. */
+    let projection = m4.perspective(Math.PI/6, 1, 7, 13);
+
     /* Get the view matrix from the SimpleRotator object.*/
     let modelView = spaceball.getViewMatrix();
 
     let rotateToPointZero = m4.axisRotation([0.707,0.707,0], 0.7);
     let translateToPointZero = m4.translation(0,0,-10);
 
-    let matAccum0 = m4.multiply(rotateToPointZero, modelView );
+    // The helical axis of the surface is z; turn it to the vertical (y) axis.
+    let axisUp = m4.xRotation(-Math.PI/2);
+
+    let matAccum0 = m4.multiply(rotateToPointZero, m4.multiply(modelView, axisUp) );
     let matAccum1 = m4.multiply(translateToPointZero, matAccum0 );
-        
-    /* Multiply the projection matrix times the modelview matrix to give the
-       combined transformation matrix, and send that to the shader program. */
-    let modelViewProjection = m4.multiply(projection, matAccum1 );
 
-    gl.uniformMatrix4fv(shProgram.iModelViewProjectionMatrix, false, modelViewProjection );
-    
-    /* Draw the six faces of a cube, with different colors. */
-    gl.uniform4fv(shProgram.iColor, [1,1,0,1] );
+    // Normals are transformed by the inverse-transpose of ModelView.
+    let normalMatrix = m4.transpose(m4.inverse(matAccum1));
 
-    surface.Draw();
+    // Light position is multiplied by ModelView before it goes to the GPU,
+    // so the light circles around the surface even when the user rotates it.
+    let lightModel = lightPositionModel();
+    let lightEye = m4.transformPoint(matAccum1, lightModel);
+
+    /* Lit surface (Gouraud). */
+    shProgram.Use();
+    gl.uniformMatrix4fv(shProgram.iModelViewMatrix, false, matAccum1);
+    gl.uniformMatrix4fv(shProgram.iProjectionMatrix, false, projection);
+    gl.uniformMatrix4fv(shProgram.iNormalMatrix, false, normalMatrix);
+    gl.uniform3fv(shProgram.iLightPosition, lightEye);
+
+    surface.Draw(shProgram.iAttribVertex, shProgram.iAttribNormal);
+    gl.disableVertexAttribArray(shProgram.iAttribNormal);
+
+    /* Light marker. */
+    markerProgram.Use();
+    gl.uniformMatrix4fv(markerProgram.iModelViewProjectionMatrix, false,
+                        m4.multiply(projection, matAccum1));
+    gl.uniform4fv(markerProgram.iColor, [1, 1, 1, 1]);
+    lightMarker.Draw(markerProgram.iAttribVertex, lightModel);
 }
 
-function CreateSurfaceData()
-{
-    let vertexList = [];
 
-    for (let i=0; i<360; i+=5) {
-        vertexList.push( Math.sin(deg2rad(i)), 1, Math.cos(deg2rad(i)) );
-        vertexList.push( Math.sin(deg2rad(i)), 0, Math.cos(deg2rad(i)) );
+/* Animation loop: moves the light along its circle. */
+function tick(time) {
+    const dt = lastTime ? (time - lastTime) / 1000 : 0;
+    lastTime = time;
+    if (animateLight) {
+        lightAngle = (lightAngle + LIGHT_SPEED * dt) % (2 * Math.PI);
     }
+    draw();
+    requestAnimationFrame(tick);
+}
 
-    return vertexList;
+
+/* Rebuilds the surface mesh with the slider values. */
+function rebuildSurface() {
+    surface.Init(AstroidalHelicoid, uGranularity, vGranularity);
+    document.getElementById("uValue").textContent = uGranularity;
+    document.getElementById("vValue").textContent = vGranularity;
+    document.getElementById("stats").textContent =
+        `${(uGranularity + 1) * vGranularity} vertices, ${surface.count / 3} triangles`;
+}
+
+
+/* Hooks up the sliders and the checkbox. */
+function initControls() {
+    const uSlider = document.getElementById("uSlider");
+    const vSlider = document.getElementById("vSlider");
+    uSlider.value = uGranularity;
+    vSlider.value = vGranularity;
+
+    uSlider.addEventListener("input", () => {
+        uGranularity = parseInt(uSlider.value);
+        rebuildSurface();
+    });
+    vSlider.addEventListener("input", () => {
+        vGranularity = parseInt(vSlider.value);
+        rebuildSurface();
+    });
+
+    const animate = document.getElementById("animateLight");
+    animate.checked = animateLight;
+    animate.addEventListener("change", () => { animateLight = animate.checked; });
 }
 
 
@@ -103,15 +142,24 @@ function CreateSurfaceData()
 function initGL() {
     let prog = createProgram( gl, vertexShaderSource, fragmentShaderSource );
 
-    shProgram = new ShaderProgram('Basic', prog);
-    shProgram.Use();
+    shProgram = new ShaderProgram('Gouraud', prog);
+    shProgram.iAttribVertex     = gl.getAttribLocation(prog, "vertex");
+    shProgram.iAttribNormal     = gl.getAttribLocation(prog, "normal");
+    shProgram.iModelViewMatrix  = gl.getUniformLocation(prog, "ModelViewMatrix");
+    shProgram.iProjectionMatrix = gl.getUniformLocation(prog, "ProjectionMatrix");
+    shProgram.iNormalMatrix     = gl.getUniformLocation(prog, "NormalMatrix");
+    shProgram.iLightPosition    = gl.getUniformLocation(prog, "lightPosition");
 
-    shProgram.iAttribVertex              = gl.getAttribLocation(prog, "vertex");
-    shProgram.iModelViewProjectionMatrix = gl.getUniformLocation(prog, "ModelViewProjectionMatrix");
-    shProgram.iColor                     = gl.getUniformLocation(prog, "color");
+    let mprog = createProgram( gl, markerVertexShaderSource, markerFragmentShaderSource );
 
-    surface = new Model('Surface');
-    surface.BufferData(CreateSurfaceData());
+    markerProgram = new ShaderProgram('Marker', mprog);
+    markerProgram.iAttribVertex              = gl.getAttribLocation(mprog, "vertex");
+    markerProgram.iModelViewProjectionMatrix = gl.getUniformLocation(mprog, "ModelViewProjectionMatrix");
+    markerProgram.iColor                     = gl.getUniformLocation(mprog, "color");
+
+    surface = new Model('Astroidal Helicoid', gl);
+    lightMarker = new LightMarker(gl);
+    rebuildSurface();
 
     gl.enable(gl.DEPTH_TEST);
 }
@@ -177,5 +225,6 @@ function init() {
 
     spaceball = new TrackballRotator(canvas, draw, 0);
 
-    draw();
+    initControls();
+    requestAnimationFrame(tick);
 }

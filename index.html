@@ -2,26 +2,55 @@
 <html><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
 
 
-<title>PA#1</title>
+<title>PA#2</title>
 <style>
     body {
         background-color: #EEEEEE;
+        font-family: sans-serif;
+    }
+    #controls {
+        margin: 8px 0;
+    }
+    #controls label {
+        display: inline-block;
+        width: 130px;
+    }
+    #controls input[type=range] {
+        width: 300px;
+        vertical-align: middle;
     }
 </style>
 
 <script src="./Utils/trackball-rotator.js"></script>
 <script src="./Utils/m4.js"></script>
 <script src="./shader.gpu"></script>
+<script src="./Model.js"></script>
 <script src="./main.js"></script>
 
 </head>
 <body onload="init()">
 
-<h2>A Cube with "Trackball" Mouse Rotation</h2>
+<h2>PA#2 — Astroidal Helicoid, Gouraud shading (variant 10)</h2>
 
-<p id="message">Drag your mouse on the cube to rotate it.<br>
-(On a touch screen, you can use your finger.)</p>
+<p id="message">Filled triangles (VBO + indices), vertex normals — facet angle weighted average,
+Gouraud shading, point light (white dot) moving around the surface.<br>
+Gold — front side, blue — back side. Drag your mouse on the surface to rotate it.</p>
 
+<div id="controls">
+    <div>
+        <label for="uSlider">U granularity: <span id="uValue"></span></label>
+        <input type="range" id="uSlider" min="4" max="300" step="1">
+    </div>
+    <div>
+        <label for="vSlider">V granularity: <span id="vValue"></span></label>
+        <input type="range" id="vSlider" min="4" max="200" step="1">
+    </div>
+    <div>
+        <label for="animateLight">Move light</label>
+        <input type="checkbox" id="animateLight">
+        <span id="stats"></span>
+    </div>
+</div>
 
 <div id="canvas-holder">
    <canvas width="600" height="600" id="webglcanvas" style="background-color:red"></canvas>
