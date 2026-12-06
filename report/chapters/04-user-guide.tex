@@ -1,0 +1,67 @@
+\section{ІНСТРУКЦІЯ КОРИСТУВАЧА}\label{sec:guide}
+
+\subsection{Запуск}
+
+Зі сторінки, відкритої як \texttt{file://}, браузер не завантажує текстури, тому теку
+репозиторію віддають через HTTP: розширенням Live Server у VS Code або командою
+\texttt{python3 -m http.server 8000} у теці проєкту, далі -- \texttt{http://localhost:8000}
+у браузері з WebGL~1.0. Панель керування над полотном показано на рисунку~\ref{fig:ui}, елементи керування -- у
+таблиці~\ref{tab:controls}; рядок Pivot показує $u_p$, $v_p$ (у частках $\pi$) і $s_p$, $t_p$.
+
+\begin{figure}
+\centering
+\includegraphics[width=0.72\textwidth]{ui}
+\caption{Панель керування: кут 30\textdegree, точка $(3{,}5\pi;\ 0{,}25\pi)$, сітка 120$\times$64}\label{fig:ui}
+\end{figure}
+
+{\fontsize{12}{14.5}\selectfont
+\begin{kpitable}{|L{4.4cm}|L{10.6cm}|}{Елементи керування\label{tab:controls}}%
+  {\textbf{Елемент} & \textbf{Дія}}
+\texttt{A} / \texttt{D} & точка повороту вздовж $u$ на $\mp\pi/24$, у межах $[0, 4\pi]$ \\ \hline
+\texttt{W} / \texttt{S} & точка повороту вздовж $v$ на $\pm\pi/32$, за модулем $2\pi$ \\ \hline
+\texttt{Q} / \texttt{E} & кут повороту $\mp 5^\circ$; з \texttt{Shift} усі кроки вчетверо більші \\ \hline
+Texture angle & повзунок кута $\varphi$ від 0 до 360\textdegree \\ \hline
+rotate tangent frame & поворот базису нормальної карти (вимкнено -- помилка); \newline show pivot -- маркер точки \\ \hline
+U / V granularity & кількість сегментів сітки за $u$ і $v$; мишею -- обертання \\ \hline
+Textures, Move light & увімкнення карт і руху світла \\ \hline
+\end{kpitable}}
+
+\subsection{Приклади роботи}
+
+На рисунку~\ref{fig:angles} точка повороту одна й та сама, змінюється лише кут: маркер
+лишається на місці, а цеглини повертаються навколо нього; блиск і фаски рельєфу
+повертаються разом з кольором. На рисунку~\ref{fig:moved} точку переміщено клавішами
+(12 разів \texttt{Shift+A}, 2 рази \texttt{S}), а також показано грубу сітку 30$\times$16:
+поворот не залежить від буферів вершин.
+
+\begin{figure}
+\centering
+\subimg{0.26}{overview-0deg}{а)}\hspace{4mm}
+\subimg{0.26}{angle-45}{б)}\hspace{4mm}
+\subimg{0.26}{angle-120}{в)}
+\caption{Поворот навколо точки $(3{,}5\pi;\ 0{,}25\pi)$, сітка 120$\times$64, усі три карти:
+а) $\varphi = 0^\circ$; б) $\varphi = 45^\circ$; в) $\varphi = 120^\circ$}\label{fig:angles}
+\end{figure}
+
+\begin{figure}
+\centering
+\subimg{0.26}{pivot-moved-45}{а)}\hspace{1cm}
+\subimg{0.26}{coarse-45}{б)}
+\caption{Кут $45^\circ$: а) точку переміщено в $(1{,}5\pi;\ 0{,}1875\pi)$, сітка 120$\times$64;
+б) точка $(3{,}5\pi;\ 0{,}25\pi)$, сітка 30$\times$16}\label{fig:moved}
+\end{figure}
+
+Рисунок~\ref{fig:frame} показує, навіщо повертати базис. Точку поставлено в центр цеглини
+$(\approx 3{,}417\pi;\ 0{,}3125\pi)$, де візерунок кладки симетричний відносно повороту на
+$180^\circ$, і ввімкнено лише нормальну карту. З поворотом базису кадр за $180^\circ$ збігається
+з кадром за $0^\circ$, як і має бути для симетричного рельєфу. Без нього фаски освітлені з
+протилежного боку, і цеглини в маркері виглядають вдавленими.
+
+\begin{figure}
+\centering
+\subimg{0.31}{frame-0}{а)}\hfill
+\subimg{0.31}{frame-180-on}{б)}\hfill
+\subimg{0.31}{frame-180-off}{в)}
+\caption{Лише нормальна карта, точка в центрі цеглини: а) $\varphi = 0^\circ$;
+б) $\varphi = 180^\circ$, базис повертається; в) $\varphi = 180^\circ$, базис не повертається}\label{fig:frame}
+\end{figure}

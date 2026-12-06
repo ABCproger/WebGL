@@ -2,26 +2,87 @@
 <html><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
 
 
-<title>PA#1</title>
+<title>CGW — texture rotation</title>
 <style>
     body {
         background-color: #EEEEEE;
+        font-family: sans-serif;
+    }
+    #controls {
+        margin: 8px 0;
+    }
+    #controls label {
+        display: inline-block;
+        width: 150px;
+    }
+    #pivotInfo {
+        font-family: monospace;
+    }
+    kbd {
+        border: 1px solid #999;
+        border-radius: 3px;
+        padding: 0 4px;
+        background: #fff;
+        font-family: monospace;
+    }
+    #controls input[type=range] {
+        width: 300px;
+        vertical-align: middle;
     }
 </style>
 
 <script src="./Utils/trackball-rotator.js"></script>
 <script src="./Utils/m4.js"></script>
 <script src="./shader.gpu"></script>
+<script src="./Model.js"></script>
+<script src="./TextureHandler.js"></script>
 <script src="./main.js"></script>
 
 </head>
 <body onload="init()">
 
-<h2>A Cube with "Trackball" Mouse Rotation</h2>
+<h2>CGW — Astroidal Helicoid, rotation of texture coordinates (variant 10)</h2>
 
-<p id="message">Drag your mouse on the cube to rotate it.<br>
-(On a touch screen, you can use your finger.)</p>
+<p id="message">The texture (diffuse, specular and normal maps) is rotated around the pivot point,
+marked on the surface by the cyan ring. The white dot is the point light moving around the surface.<br>
+<kbd>A</kbd>/<kbd>D</kbd> — move the pivot along u, <kbd>W</kbd>/<kbd>S</kbd> — along v,
+<kbd>Q</kbd>/<kbd>E</kbd> — angle −/+5°, <kbd>Shift</kbd> — 4× step.
+Drag your mouse on the surface to rotate it. Open the page over http, not file://.</p>
 
+<div id="controls">
+    <div>
+        <label for="uSlider">U granularity: <span id="uValue"></span></label>
+        <input type="range" id="uSlider" min="4" max="300" step="1">
+    </div>
+    <div>
+        <label for="vSlider">V granularity: <span id="vValue"></span></label>
+        <input type="range" id="vSlider" min="4" max="200" step="1">
+    </div>
+    <div>
+        <label>Textures</label>
+        <input type="checkbox" id="diffuseMap"> <label for="diffuseMap" style="width:auto">diffuse</label>
+        <input type="checkbox" id="specularMap"> <label for="specularMap" style="width:auto">specular</label>
+        <input type="checkbox" id="normalMap"> <label for="normalMap" style="width:auto">normal</label>
+    </div>
+    <div>
+        <label for="angleSlider">Texture angle: <span id="angleValue"></span></label>
+        <input type="range" id="angleSlider" min="0" max="360" step="1">
+    </div>
+    <div>
+        <label>Pivot (W/A/S/D)</label>
+        <span id="pivotInfo"></span>
+    </div>
+    <div>
+        <label>Rotation</label>
+        <input type="checkbox" id="rotateFrame"> <label for="rotateFrame" style="width:auto">rotate tangent frame with the texture</label>
+        <input type="checkbox" id="showPivot"> <label for="showPivot" style="width:auto">show pivot</label>
+    </div>
+    <div>
+        <label for="animateLight">Move light</label>
+        <input type="checkbox" id="animateLight">
+        <span id="stats"></span>
+    </div>
+</div>
 
 <div id="canvas-holder">
    <canvas width="600" height="600" id="webglcanvas" style="background-color:red"></canvas>
